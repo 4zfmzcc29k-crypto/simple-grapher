@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Simple grapher</title>
+<meta name="claude:search" content="A simple online graphing calculator in the style of Desmos. Type functions of x, paste tables of points with optional error bars, and fit a line, quadratic or cubic. The graph pans and zooms and is drawn like a printed math figure with a serif font, a black frame and a light grid.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=STIX+Two+Text:ital,wght@0,400;0,600;0,700;1,400&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f4f5f7,#15181d);--card:light-dark(#ffffff,#1e2229);--ink:light-dark(#111111,#ececec);--mute:light-dark(#555555,#a9adb3);--line:light-dark(#d6d8dc,#343a43);--acc:#2F4B8F}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 "STIX Two Text","Times New Roman",Times,serif;overflow-x:clip}
+h1,h2,h3{font-weight:700;line-height:1.15;margin:0}
+button,select,input,textarea{font:inherit;font-size:16px;color:var(--ink)}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.wrap{max-width:1360px;margin:0 auto;padding:0 16px}
+header{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 16px;padding:18px 0 12px}
+header h1{font-size:clamp(30px,4vw,40px)}
+header p{margin:0;color:var(--mute)}
+.app{display:grid;grid-template-columns:minmax(0,360px) minmax(0,1fr);gap:16px;align-items:start;padding-bottom:30px}
+@media(max-width:900px){.app{grid-template-columns:minmax(0,1fr)}.side{order:2}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px 14px}
+.side{display:grid;gap:12px}
+.hd{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px}
+.hd h2{font-size:19px}
+.btn{min-height:44px;padding:6px 14px;border-radius:8px;border:1px solid var(--line);background:var(--card);cursor:pointer;font-weight:600}
+.btn.main{background:var(--acc);color:#fff;border-color:var(--acc)}
+.ib{min-width:44px;min-height:44px;border-radius:8px;border:1px solid var(--line);background:var(--card);cursor:pointer;font-size:20px;line-height:1}
+.row{display:grid;grid-template-columns:30px minmax(0,1fr) 44px;gap:6px;align-items:center;margin:6px 0}
+.sw{width:22px;height:22px;border-radius:50%;border:0;cursor:pointer;justify-self:center}
+.sw.off{background:transparent!important;outline:2px solid currentColor;outline-offset:-2px}
+input,select,textarea{width:100%;border:1px solid var(--line);border-radius:8px;padding:8px 10px;background:light-dark(#fbfbfc,#171a20)}
+input,select{min-height:44px}
+textarea{height:130px;font-family:Menlo,Consolas,monospace;font-size:14px;line-height:1.45;resize:vertical}
+label{display:block;font-size:14px;color:var(--mute);margin:6px 0 3px}
+.err{color:#c0392b;font-size:14px;margin:-2px 0 4px 36px}
+.out{font-size:15px;margin:6px 0 0;padding:8px 10px;border-radius:8px;background:light-dark(#eef2fa,#232b3b)}
+.tb{border-top:1px solid var(--line);padding-top:8px;margin-top:8px}
+.tb:first-of-type{border-top:0;padding-top:0;margin-top:0}
+.g3{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px}
+.chk{display:flex;gap:8px;align-items:center;font-size:15px;min-height:36px}
+.chk input{width:20px;height:20px;min-height:0}
+.note{font-size:14px;color:var(--mute);margin:4px 0 0}
+</style>
+<header class="wrap">
+  <h1>Simple grapher</h1>
+  <p>Type functions of x, paste points, fit a curve. Drag the graph to move it and scroll to zoom.</p>
+</header>
+
+<main class="wrap app">
+  <div class="side">
+    <section class="card">
+      <div class="hd"><h2>Functions</h2><button class="btn" id="addE" type="button">+ Add</button></div>
+      <div id="exprs"></div>
+      <p class="note">Examples: <code>y = 0.5x^2 - 3</code>, <code>sin(x)</code>, <code>2^(x/12)</code>, <code>ln(x)</code>, <code>(3, 4)</code></p>
+    </section>
+    <section class="card">
+      <div class="hd"><h2>Data tables</h2><button class="btn" id="addT" type="button">+ Add</button></div>
+      <div id="tables"></div>
+      <p class="note">One point per line: <code>x, y</code> or <code>x, y, error</code>.</p>
+    </section>
+    <section class="card">
+      <h2 style="font-size:19px">Labels</h2>
+      <label for="title">Title</label><input id="title">
+      <div class="g3">
+        <div><label for="xl">x-axis label</label><input id="xl"></div>
+        <div><label for="yl">y-axis label</label><input id="yl"></div>
+      </div>
+      <label class="chk"><input type="checkbox" id="grid" checked> Show grid</label>
+    </section>
+  </div>
+
+  <style>
+  .gcard{position:sticky;top:12px}
+  @media(max-width:900px){.gcard{position:static}}
+  .tools{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:8px}
+  #fig{display:block;width:100%;background:#fff;border-radius:6px;touch-action:none;cursor:grab;user-select:none}
+  #fig:active{cursor:grabbing}
+  #fig text{font-family:"STIX Two Text","Times New Roman",Times,serif;fill:#111}
+  .msg{font-size:14px;color:var(--mute);min-height:1.4em;margin:6px 0 0}
+  </style>
+  <section class="card gcard">
+    <div class="tools">
+      <button class="ib" id="zin" type="button" aria-label="Zoom in">+</button>
+      <button class="ib" id="zout" type="button" aria-label="Zoom out">−</button>
+      <button class="btn" id="fit" type="button">Fit to data</button>
+      <button class="btn" id="home" type="button">Reset view</button>
+      <button class="btn main" id="png" type="button">Download PNG</button>
+    </div>
+    <svg id="fig" role="img" aria-label="Graph"></svg>
+    <p class="msg" id="msg">The starting graph uses made-up example data.</p>
+  </section>
+</main>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/mathjs/12.4.2/math.min.js"></script>
+<script>
+{
+const $=i=>document.getElementById(i);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const COLS=['#2F4B8F','#d9822b','#5a9a5a','#c0392b','#7b4fa0','#333333'];
+let uid=1;
+const nextCol=()=>{const used=[...S.exprs,...S.tables].map(o=>o.col);return COLS.find(c=>!used.includes(c))||COLS[(S.exprs.length+S.tables.length)%COLS.length]};
+const EX_DATA="1, -24.3, 2.1\n7, -12.8, 3.0\n13, -6.9, 1.2\n19, -2.4, 1.5\n25, -1.1, 0.9\n31, 0.8, 1.8\n37, 0.2, 1.1\n43, 1.0, 0.7\n49, 0.0, 1.0\n55, 2.3, 1.2\n61, 3.9, 0.8\n67, 7.6, 1.4\n73, 12.1, 1.0\n79, 18.8, 1.6\n85, 27.5, 1.3";
+let S={exprs:[],tables:[],title:'',xl:'x',yl:'y',grid:true,view:null};
+function fresh(){
+  S={exprs:[{id:uid++,text:'y = 0.01x^2 - 0.4x',col:COLS[1],on:true}],
+     tables:[{id:uid++,name:'Example data (made up)',text:EX_DATA,col:COLS[0],fit:'cubic',on:true,line:false}],
+     title:'',xl:'Key number, n',yl:'Deviation (cents)',grid:true,view:null};
+}
+
+/* ---------- parsing ---------- */
+const NUM=/^\s*-?\d*\.?\d+(e-?\d+)?\s*$/i;
+function parseExpr(t){
+  const s=t.trim();if(!s)return {kind:'empty'};
+  const pts=[...s.matchAll(/\(\s*(-?[\d.e]+)\s*,\s*(-?[\d.e]+)\s*\)/gi)];
+  if(pts.length&&s.replace(/\(\s*-?[\d.e]+\s*,\s*-?[\d.e]+\s*\)/gi,'').replace(/[\s,]/g,'')==='')return {kind:'pts',pts:pts.map(m=>({x:+m[1],y:+m[2]}))};
+  let body=s.replace(/^\s*(y|f\s*\(\s*x\s*\))\s*=\s*/i,'');
+  try{const c=math.compile(body);const f=x=>{const v=c.evaluate({x});return typeof v==='number'?v:NaN};f(1.234);return {kind:'fn',f};}
+  catch(e){return {kind:'err',msg:'Could not read this. Use x as the variable, for example 2x^2 + 1.'}}
+}
+function parseTable(t){
+  const rows=[];t.split(/\r?\n/).forEach(l=>{const k=l.trim().split(/[\s,;\t]+/).filter(Boolean);if(k.length<2)return;const v=k.map(Number);if(v.slice(0,2).some(isNaN))return;rows.push({x:v[0],y:v[1],e:isNaN(v[2])?0:Math.abs(v[2]||0)})});
+  return rows;
+}
+function solve(A,b){const n=b.length,M=A.map((r,i)=>[...r,b[i]]);for(let c=0;c<n;c++){let p=c;for(let r=c+1;r<n;r++)if(Math.abs(M[r][c])>Math.abs(M[p][c]))p=r;[M[c],M[p]]=[M[p],M[c]];for(let r=0;r<n;r++){if(r===c)continue;const f=M[r][c]/M[c][c];for(let k=c;k<=n;k++)M[r][k]-=f*M[c][k];}}return M.map((r,i)=>r[n]/r[i]);}
+function polyfit(xs,ys,deg){const s=Math.max(...xs.map(Math.abs))||1,A=[],b=[];for(let i=0;i<=deg;i++){A.push([]);b.push(xs.reduce((t,x,j)=>t+(x/s)**i*ys[j],0));for(let k=0;k<=deg;k++)A[i].push(xs.reduce((t,x)=>t+(x/s)**(i+k),0));}return solve(A,b).map((v,i)=>v/s**i);}
+const pv=(c,x)=>c.reduce((t,v,i)=>t+v*x**i,0);
+const DEG={linear:1,quadratic:2,cubic:3};
+function nf(v){const a=Math.abs(v);return a===0?'0':a>=100?a.toFixed(1):a>=1?a.toFixed(3):a.toPrecision(4)}
+function eqn(c){const p=['','x','x²','x³'];let s='';for(let i=c.length-1;i>=0;i--){const v=c[i];s+=(s?(v<0?' − ':' + '):(v<0?'−':''))+nf(v)+p[i]}return 'y = '+s}
+function fitTable(T,rows){
+  if(!DEG[T.fit]||rows.length<=DEG[T.fit])return null;
+  const xs=rows.map(r=>r.x),ys=rows.map(r=>r.y),c=polyfit(xs,ys,DEG[T.fit]),f=x=>pv(c,x);
+  const my=ys.reduce((a,b)=>a+b)/ys.length,ss=ys.reduce((t,y,i)=>t+(y-f(xs[i]))**2,0),st=ys.reduce((t,y)=>t+(y-my)**2,0);
+  return {c,f,r2:1-ss/st,ssr:ss};
+}
+
+/* ---------- side panel ---------- */
+function renderSide(){
+  $('exprs').innerHTML=S.exprs.map(E=>`<div data-e="${E.id}"><div class="row"><button class="sw${E.on?'':' off'}" style="background:${E.col};color:${E.col}" data-act="tog" aria-label="Show or hide"></button><input value="${esc(E.text)}" data-act="txt" aria-label="Function" spellcheck="false" placeholder="y = ..."><button class="ib" data-act="del" aria-label="Delete" type="button">×</button></div><div class="err" data-err></div></div>`).join('');
+  $('tables').innerHTML=S.tables.map(T=>`<div class="tb" data-t="${T.id}"><div class="row"><button class="sw${T.on?'':' off'}" style="background:${T.col};color:${T.col}" data-act="tog" aria-label="Show or hide"></button><input value="${esc(T.name)}" data-act="name" aria-label="Table name"><button class="ib" data-act="del" aria-label="Delete" type="button">×</button></div>
+    <textarea data-act="data" aria-label="Points" spellcheck="false">${esc(T.text)}</textarea>
+    <div class="g3"><div><label>Fit a curve</label><select data-act="fit"><option value="none">None</option><option value="linear">Line</option><option value="quadratic">Quadratic</option><option value="cubic">Cubic</option></select></div>
+    <div><label>&nbsp;</label><label class="chk"><input type="checkbox" data-act="line"${T.line?' checked':''}> Join points</label></div></div>
+    <div class="out" data-out hidden></div></div>`).join('');
+  S.tables.forEach(T=>{document.querySelector(`[data-t="${T.id}"] select`).value=T.fit});
+  $('title').value=S.title;$('xl').value=S.xl;$('yl').value=S.yl;$('grid').checked=S.grid;
+}
+function find(el){const e=el.closest('[data-e]'),t=el.closest('[data-t]');return e?S.exprs.find(o=>o.id==e.dataset.e):t?S.tables.find(o=>o.id==t.dataset.t):null}
+document.querySelector('.side').addEventListener('input',ev=>{const el=ev.target,o=find(el),a=el.dataset.act;
+  if(o){if(a==='txt')o.text=el.value;if(a==='name')o.name=el.value;if(a==='data')o.text=el.value;if(a==='fit')o.fit=el.value;if(a==='line')o.line=el.checked;}
+  else if(el.id==='title')S.title=el.value;else if(el.id==='xl')S.xl=el.value;else if(el.id==='yl')S.yl=el.value;else if(el.id==='grid')S.grid=el.checked;
+  draw();});
+document.querySelector('.side').addEventListener('click',ev=>{const b=ev.target.closest('[data-act]');if(!b||b.tagName==='INPUT'||b.tagName==='TEXTAREA'||b.tagName==='SELECT')return;const o=find(b);if(!o)return;
+  if(b.dataset.act==='tog'){o.on=!o.on;b.classList.toggle('off',!o.on);draw();}
+  if(b.dataset.act==='del'){S.exprs=S.exprs.filter(x=>x!==o);S.tables=S.tables.filter(x=>x!==o);renderSide();draw();}});
+$('addE').addEventListener('click',()=>{S.exprs.push({id:uid++,text:'',col:nextCol(),on:true});renderSide();draw();document.querySelector('#exprs > div:last-child input')?.focus();});
+$('addT').addEventListener('click',()=>{S.tables.push({id:uid++,name:'Table '+(S.tables.length+1),text:'',col:nextCol(),fit:'none',on:true,line:false});renderSide();draw();});
+
+/* ---------- graph ---------- */
+const svg=$('fig');
+function ticks(lo,hi,n){const st=10**Math.floor(Math.log10((hi-lo)/n)),m=[1,2,2.5,5,10].map(v=>v*st).find(v=>(hi-lo)/v<=n)||st*10;const t=[];for(let v=Math.ceil(lo/m)*m;v<=hi+m*1e-9;v+=m)t.push(+v.toPrecision(12));return t}
+const num=v=>(v<0?'−':'')+Math.abs(v);
+function bounds(){
+  let xs=[],ys=[];
+  S.tables.filter(T=>T.on).forEach(T=>parseTable(T.text).forEach(r=>{xs.push(r.x);ys.push(r.y-r.e,r.y+r.e)}));
+  S.exprs.filter(E=>E.on).forEach(E=>{const p=parseExpr(E.text);if(p.kind==='pts')p.pts.forEach(q=>{xs.push(q.x);ys.push(q.y)})});
+  if(!xs.length)return {x0:-10,x1:10,y0:-7,y1:7};
+  let x0=Math.min(...xs),x1=Math.max(...xs),y0=Math.min(...ys,0),y1=Math.max(...ys,0);
+  const dx=(x1-x0)||2,dy=(y1-y0)||2;return {x0:x0-dx*0.06,x1:x1+dx*0.06,y0:y0-dy*0.08,y1:y1+dy*0.08};
+}
+let V=null,W=600,H=420;const L=60,R=12,B=48;
+const T_=()=>S.title?34:12;
+const X=x=>L+(x-V.x0)/(V.x1-V.x0)*(W-L-R),Y=y=>T_()+(V.y1-y)/(V.y1-V.y0)*(H-T_()-B);
+const Xi=px=>V.x0+(px-L)/(W-L-R)*(V.x1-V.x0),Yi=py=>V.y1-(py-T_())/(H-T_()-B)*(V.y1-V.y0);
+function mark(x,y,c,r){return `<circle cx="${x}" cy="${y}" r="${r}" fill="${c}"/>`}
+function draw(){
+  W=svg.clientWidth||700;H=Math.max(320,Math.min(620,W*0.66));
+  svg.setAttribute('viewBox',`0 0 ${W} ${H}`);svg.setAttribute('height',H);
+  if(!V)V=bounds();S.view=V;
+  const t=T_(),cx0=L,cx1=W-R,cy0=t,cy1=H-B;
+  let s=`<defs><clipPath id="cp"><rect x="${cx0}" y="${cy0}" width="${cx1-cx0}" height="${cy1-cy0}"/></clipPath></defs><rect width="${W}" height="${H}" fill="#fff"/>`;
+  const xt=ticks(V.x0,V.x1,Math.max(4,Math.floor(W/90))),yt=ticks(V.y0,V.y1,8);
+  if(S.grid){xt.forEach(v=>s+=`<line x1="${X(v)}" x2="${X(v)}" y1="${cy0}" y2="${cy1}" stroke="#e6e6e6"/>`);yt.forEach(v=>s+=`<line x1="${cx0}" x2="${cx1}" y1="${Y(v)}" y2="${Y(v)}" stroke="#e6e6e6"/>`);}
+  if(V.y0<0&&V.y1>0)s+=`<line x1="${cx0}" x2="${cx1}" y1="${Y(0)}" y2="${Y(0)}" stroke="#808080"/>`;
+  if(V.x0<0&&V.x1>0)s+=`<line x1="${X(0)}" x2="${X(0)}" y1="${cy0}" y2="${cy1}" stroke="#808080"/>`;
+  xt.forEach(v=>s+=`<line x1="${X(v)}" x2="${X(v)}" y1="${cy1}" y2="${cy1+4}" stroke="#111"/><text x="${X(v)}" y="${cy1+18}" text-anchor="middle" font-size="13">${num(v)}</text>`);
+  yt.forEach(v=>s+=`<line x1="${cx0-4}" x2="${cx0}" y1="${Y(v)}" y2="${Y(v)}" stroke="#111"/><text x="${cx0-7}" y="${Y(v)+4}" text-anchor="end" font-size="13">${num(v)}</text>`);
+  let g='';const leg=[];
+  S.exprs.forEach(E=>{
+    const box=document.querySelector(`[data-e="${E.id}"] [data-err]`),p=parseExpr(E.text);
+    if(box)box.textContent=p.kind==='err'?p.msg:'';
+    if(!E.on)return;
+    if(p.kind==='fn'){let d='',pen=false,prev=null;const n=Math.ceil(cx1-cx0);
+      for(let i=0;i<=n;i++){const x=Xi(cx0+i),y=p.f(x);const ok=isFinite(y)&&Math.abs(Y(y))<1e5;
+        if(ok&&prev!==null&&Math.abs(Y(y)-prev)>(cy1-cy0)*2)pen=false;
+        if(ok){d+=(pen?'L':'M')+(cx0+i).toFixed(1)+' '+Y(y).toFixed(1);pen=true;prev=Y(y)}else{pen=false;prev=null}}
+      g+=`<path d="${d}" fill="none" stroke="${E.col}" stroke-width="2.2"/>`;leg.push({col:E.col,label:E.text.trim(),line:1});}
+    if(p.kind==='pts'){p.pts.forEach(q=>g+=mark(X(q.x),Y(q.y),E.col,4.5));leg.push({col:E.col,label:E.text.trim(),pt:1});}
+  });
+  S.tables.forEach(T=>{
+    const rows=parseTable(T.text),out=document.querySelector(`[data-t="${T.id}"] [data-out]`),F=fitTable(T,rows);
+    if(out){out.hidden=!F;if(F)out.innerHTML=`${esc(eqn(F.c))}<br>R² = ${F.r2.toFixed(4)}, SSR = ${F.ssr.toPrecision(4)}`;
+      else if(DEG[T.fit]&&rows.length<=DEG[T.fit]){out.hidden=false;out.textContent='Add more points to fit this curve.'}}
+    if(!T.on||!rows.length)return;
+    if(T.line&&rows.length>1)g+=`<polyline points="${[...rows].sort((a,b)=>a.x-b.x).map(r=>X(r.x)+','+Y(r.y)).join(' ')}" fill="none" stroke="${T.col}" stroke-width="1.4" opacity=".7"/>`;
+    rows.forEach(r=>{const x=X(r.x);if(r.e){const a=Y(r.y-r.e),b=Y(r.y+r.e);g+=`<g stroke="${T.col}" stroke-opacity=".55" stroke-width="1.1"><line x1="${x}" x2="${x}" y1="${a}" y2="${b}"/><line x1="${x-3.5}" x2="${x+3.5}" y1="${a}" y2="${a}"/><line x1="${x-3.5}" x2="${x+3.5}" y1="${b}" y2="${b}"/></g>`}g+=mark(x,Y(r.y),T.col,4)});
+    leg.push({col:T.col,label:T.name||'Data',pt:1});
+    if(F){let d='';const n=Math.ceil(cx1-cx0);for(let i=0;i<=n;i++){const xx=Xi(cx0+i);d+=(i?'L':'M')+(cx0+i).toFixed(1)+' '+Y(F.f(xx)).toFixed(1)}
+      g+=`<path d="${d}" fill="none" stroke="${T.col}" stroke-width="2.2" stroke-dasharray="${T.fit==='linear'?'6 4':''}"/>`;
+      leg.push({col:T.col,label:{linear:'Linear',quadratic:'Quadratic',cubic:'Cubic'}[T.fit]+' fit',line:1,dash:T.fit==='linear'});}
+  });
+  s+=`<g clip-path="url(#cp)">${g}</g><rect x="${cx0}" y="${cy0}" width="${cx1-cx0}" height="${cy1-cy0}" fill="none" stroke="#111"/>`;
+  if(leg.length){let y=cy0+18;const lx=cx0+12,w=Math.min(300,Math.max(...leg.map(l=>l.label.length))*7.2+48);
+    s+=`<rect x="${lx-6}" y="${cy0+5}" width="${w}" height="${leg.length*20+8}" fill="#fff" fill-opacity=".85"/>`;
+    leg.forEach(l=>{s+=l.pt?mark(lx+12,y-4,l.col,4):`<line x1="${lx}" x2="${lx+24}" y1="${y-4}" y2="${y-4}" stroke="${l.col}" stroke-width="2.2"${l.dash?' stroke-dasharray="6 4"':''}/>`;
+      s+=`<text x="${lx+34}" y="${y}" font-size="13">${esc(l.label.length>38?l.label.slice(0,37)+'…':l.label)}</text>`;y+=20});}
+  s+=`<text x="${(cx0+cx1)/2}" y="${H-8}" text-anchor="middle" font-size="15">${esc(S.xl)}</text>`;
+  s+=`<text transform="translate(16 ${(cy0+cy1)/2}) rotate(-90)" text-anchor="middle" font-size="15">${esc(S.yl)}</text>`;
+  if(S.title)s+=`<text x="${(cx0+cx1)/2}" y="22" text-anchor="middle" font-size="17">${esc(S.title)}</text>`;
+  svg.innerHTML=s;save();
+}
+
+/* ---------- pan and zoom ---------- */
+function zoom(k,px,py){const x=Xi(px??(L+W-R)/2),y=Yi(py??(T_()+H-B)/2);V={x0:x+(V.x0-x)*k,x1:x+(V.x1-x)*k,y0:y+(V.y0-y)*k,y1:y+(V.y1-y)*k};draw()}
+svg.addEventListener('wheel',e=>{e.preventDefault();const r=svg.getBoundingClientRect(),s=W/r.width;zoom(e.deltaY>0?1.15:1/1.15,(e.clientX-r.left)*s,(e.clientY-r.top)*s)},{passive:false});
+let drag=null;
+svg.addEventListener('pointerdown',e=>{svg.setPointerCapture(e.pointerId);drag={x:e.clientX,y:e.clientY,v:{...V}}});
+svg.addEventListener('pointermove',e=>{if(!drag)return;const r=svg.getBoundingClientRect(),s=W/r.width;
+  const dx=(e.clientX-drag.x)*s/(W-L-R)*(drag.v.x1-drag.v.x0),dy=(e.clientY-drag.y)*s/(H-T_()-B)*(drag.v.y1-drag.v.y0);
+  V={x0:drag.v.x0-dx,x1:drag.v.x1-dx,y0:drag.v.y0+dy,y1:drag.v.y1+dy};draw()});
+['pointerup','pointercancel'].forEach(t=>svg.addEventListener(t,()=>drag=null));
+$('zin').addEventListener('click',()=>zoom(1/1.4));
+$('zout').addEventListener('click',()=>zoom(1.4));
+$('fit').addEventListener('click',()=>{V=bounds();draw()});
+$('home').addEventListener('click',()=>{V={x0:-10,x1:10,y0:-7,y1:7};draw()});
+$('png').addEventListener('click',()=>{
+  const k=3,xml=new XMLSerializer().serializeToString(svg).replace('<svg','<svg xmlns="http://www.w3.org/2000/svg" width="'+W+'" height="'+H+'"');
+  const img=new Image();img.onload=()=>{const c=document.createElement('canvas');c.width=W*k;c.height=H*k;const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.scale(k,k);x.drawImage(img,0,0);
+    c.toBlob(b=>{try{const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=(S.title||'graph').replace(/[^\w-]+/g,'_')+'.png';document.body.appendChild(a);a.click();a.remove();$('msg').textContent='PNG saved. If nothing downloaded, take a screenshot of the graph instead.'}catch(err){$('msg').textContent='Downloads are blocked here. Take a screenshot of the graph instead.'}},'image/png')};
+  img.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(xml);});
+
+/* ---------- keep work ---------- */
+function save(){try{localStorage.setItem('simple-grapher',JSON.stringify(S))}catch(e){}window.claude?.hot?.snapshot?.(()=>S)}
+function start(d){
+  let saved=d&&d.exprs?d:null;
+  if(!saved){try{saved=JSON.parse(localStorage.getItem('simple-grapher'))}catch(e){}}
+  if(saved&&saved.exprs){S=saved;uid=1+Math.max(0,...S.exprs.map(o=>o.id),...S.tables.map(o=>o.id));V=S.view;$('msg').textContent='';}else fresh();
+  renderSide();draw();
+  let lw=0;new ResizeObserver(()=>{if(svg.clientWidth!==lw){lw=svg.clientWidth;draw()}}).observe(svg);
+}
+window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data??{});
+}
+</script>
+</body>
+</html>
